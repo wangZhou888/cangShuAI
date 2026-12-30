@@ -1,0 +1,86 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: cangshu-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: "123456"
+      MYSQL_DATABASE: cangshu_ai
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_general_ci
+      - --lower-case-table-names=1
+    ports:
+      - "3306:3306"
+    volumes:
+      - cangshu-mysql:/var/lib/mysql
+      # 首次启动按文件名顺序自动执行：01-cangshu_ai.sql（建库建表+种子） -> 02-quartz.sql（调度表） -> 03-ai.sql（AI会话表+菜单权限）
+      - ./sql:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p123456"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  redis:
+    image: redis:7-alpine
+    container_name: cangshu-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - cangshu-redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  cangshu-server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: cangshu-ai/server:1.0.0
+    container_name: cangshu-server
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      TZ: Asia/Shanghai
+      # 激活 prod 才会写 ./logs 下的日志文件；未激活时 logback 视为开发环境，仅输出控制台
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/cangshu_ai?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=GMT%2B8"
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: "123456"
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: "6379"
+      SPRING_DATA_REDIS_DATABASE: "0"
+      CANGSHU_PROFILE: /app/uploadPath
+      TOKEN_SECRET: cangshu-ai-jwt-secret-change-me-in-production-0123456789
+    ports:
+      - "8080:8080"
+    volumes:
+      - cangshu-upload:/app/uploadPath
+
+  cangshu-ui:
+    build:
+      context: ./cangshu-ui
+      dockerfile: Dockerfile
+    image: cangshu-ai/ui:1.0.0
+    container_name: cangshu-ui
+    restart: unless-stopped
+    depends_on:
+      - cangshu-server
+    ports:
+      - "8090:80"
+
+volumes:
+  cangshu-mysql:
+  cangshu-redis:
+  cangshu-upload:

@@ -1,0 +1,198 @@
+:root {
+  --sidebar-width: 200px;
+  --sidebar-hide-width: 54px;
+  --sidebar-bg: #304156;
+  --sidebar-text: #bfcbd9;
+  --sidebar-active-text: #409eff;
+  --sidebar-hover-bg: #263445;
+  --navbar-height: 50px;
+  --tags-height: 34px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  height: 100%;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  color: #333;
+  font-family: 'Helvetica Neue', Helvetica, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', Arial, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  background-color: #f0f2f5;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-font-smoothing: antialiased;
+}
+
+#app {
+  height: 100%;
+}
+
+a {
+  color: var(--sidebar-active-text);
+  text-decoration: none;
+}
+
+.app-container {
+  padding: 20px;
+}
+
+/* 通用间距工具类 */
+.mb8 {
+  margin-bottom: 8px;
+}
+
+.mt8 {
+  margin-top: 8px;
+}
+
+.mr8 {
+  margin-right: 8px;
+}
+
+.ml8 {
+  margin-left: 8px;
+}
+
+.pull-right {
+  float: right;
+}
+
+.text-center {
+  text-align: center;
+}
+
+/* 表格宽度自适应 */
+.el-table {
+  width: 100%;
+}
+
+.el-table th.el-table__cell {
+  background-color: #f8f8f9;
+}
+
+.small-padding .cell {
+  padding-left: 5px;
+  padding-right: 5px;
+}
+
+.fixed-width .el-button--small {
+  padding: 7px 9px;
+}
+
+/* 侧边栏 */
+.sidebar-container {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1001;
+  width: var(--sidebar-width);
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--sidebar-bg);
+  transition: width 0.28s;
+}
+
+.sidebar-container .el-scrollbar {
+  height: calc(100% - var(--navbar-height));
+}
+
+.sidebar-container .el-menu {
+  border: none;
+}
+
+.hideSidebar .sidebar-container {
+  width: var(--sidebar-hide-width);
+}
+
+.hideSidebar .main-container {
+  margin-left: var(--sidebar-hide-width);
+}
+
+.hideSidebar .el-menu--collapse {
+  width: var(--sidebar-hide-width);
+}
+
+.main-container {
+  position: relative;
+  min-height: 100%;
+  margin-left: var(--sidebar-width);
+  transition: margin-left 0.28s;
+}
+
+/* 浅色主题侧边栏 */
+.theme-light .sidebar-container {
+  background-color: #fff;
+  box-shadow: 2px 0 6px rgb(0 21 41 / 6%);
+}
+
+.theme-light .sidebar-container .el-menu {
+  background-color: #fff;
+}
+
+.theme-light .sidebar-container .el-menu-item,
+.theme-light .sidebar-container .el-sub-menu__title {
+  color: #303133;
+}
+
+.theme-light .sidebar-container .el-menu-item.is-active {
+  color: var(--sidebar-active-text);
+  background-color: #ecf5ff;
+}
+
+.theme-light .sidebar-container .el-menu-item:hover,
+.theme-light .sidebar-container .el-sub-menu__title:hover {
+  background-color: #f6f6f6;
+}
+
+/* 路由过渡动画 */
+.fade-transform-enter-active,
+.fade-transform-leave-active {
+  transition: all 0.35s;
+}
+
+.fade-transform-enter-from {
+  opacity: 0;
+  transform: translateX(-24px);
+}
+
+.fade-transform-leave-to {
+  opacity: 0;
+  transform: translateX(24px);
+}
+
+/* 面包屑过渡 */
+.breadcrumb-enter-active,
+.breadcrumb-leave-active {
+  transition: all 0.4s;
+}
+
+.breadcrumb-enter-from,
+.breadcrumb-leave-to {
+  opacity: 0;
+  transform: translateX(16px);
+}
+
+.breadcrumb-leave-active {
+  position: absolute;
+}
+
+/* NProgress 进度条颜色 */
+#nprogress .bar {
+  background: var(--sidebar-active-text) !important;
+}
+
+/* 修正 el-scrollbar 高度 */
+.el-scrollbar__wrap {
+  overflow-x: hidden;
+}

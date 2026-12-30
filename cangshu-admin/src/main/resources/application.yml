@@ -1,0 +1,171 @@
+server:
+  port: 8080
+  compression:
+    enabled: true
+    mime-types: application/json,application/xml,text/html,text/plain,text/css,application/javascript
+  tomcat:
+    uri-encoding: UTF-8
+
+spring:
+  application:
+    name: cangshu-ai
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://192.168.1.8:3306/cangshu_ai?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=GMT%2B8
+    username: root
+    password: mysql_bX3iAQ
+    hikari:
+      minimum-idle: 5
+      maximum-pool-size: 20
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+  data:
+    redis:
+      host: 192.168.1.8
+      port: 6379
+      database: 0
+      password: redis_i8QNiZ
+      timeout: 10s
+      lettuce:
+        pool:
+          max-active: 20
+          max-idle: 10
+          min-idle: 0
+          max-wait: 5000ms
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 50MB
+  jackson:
+    time-zone: GMT+8
+
+# MyBatis-Flex：逻辑删除约定（0 存在 / 2 删除）
+mybatis-flex:
+  global-config:
+    normal-value-of-logic-delete: 0
+    deleted-value-of-logic-delete: 2
+
+# 令牌配置
+token:
+  header: Authorization
+  secret: cangshu-ai-jwt-secret-change-me-in-production-0123456789
+  expire-time: 30
+  refresh-threshold: 20
+
+# AI 密钥加解密配置
+ai:
+  crypto:
+    # 私盐（pepper）：仅存配置绝不入库，与每条记录的随机公盐共同派生 AES 密钥。
+    # 集群部署：私盐是静态配置值，所有节点必须使用同一个值（环境变量 AI_CRYPTO_PRIVATE_SALT
+    # 或配置中心统一注入），任意节点加密的历史密文在其他节点重启后均可解密；
+    # 切勿各节点自行随机生成，否则变更或不一致会导致存量密文无法解密
+    private-salt: ${AI_CRYPTO_PRIVATE_SALT:cangshu-ai-apikey-pepper-change-me-in-production}
+
+# 文件上传根目录（通过 /profile/** 静态映射访问）
+cangshu:
+  profile: ./uploadPath
+  # AI 统一调用网关（LangChain4j 引擎）
+  ai:
+    gateway:
+      # 默认调用引擎：langchain4j（请求显式指定 engine 时优先取请求值）
+      engine: langchain4j
+      # 单次请求最多尝试的密钥个数（主选 + 熔断故障转移备援）
+      max-failover: 3
+      # 同步调用超时秒数
+      timeout-seconds: 120
+      # 流式单次模型往返超时秒数：底层 HttpClient 的这个上限是「整个响应体」一次性截止（不随增量续期），
+      # 太小会把正在正常输出的长回答腰斩；工具循环里每一轮往返各自计一次
+      stream-timeout-seconds: 600
+      # 流式截断自动续写的厂商白名单（ai_vendor.vendor_code，忽略大小写）：
+      # 名单内（本地部署、不按 token 计费）检测到截断会自动补最多 2 轮「从断点续写」；
+      # 名单外的第三方 API 绝不额外发请求，仅在 done 上标记截断、由用户自行回复「继续」
+      auto-continue-vendors:
+        - ollama
+      # agent 工具调用（网页搜索与读取、文档生成），模型按需调用并把结果生成最终回答
+      tools:
+        # 是否随对话请求下发工具（关闭后回退为纯对话）
+        enabled: true
+        # 工具调用循环最大轮次（模型连续要求调用工具的上限）
+        max-iterations: 16
+        # 空转止损：同一工具+同一入参重复调用的容忍次数，超出即停止调用工具、让模型基于已有结果收口
+        max-repeat-calls: 2
+        # 连续失败的工具调用次数上限（任一成功即清零），超出同样收口
+        max-consecutive-failures: 3
+      # 多轮对话会话记忆（Redis 滑动窗口 + ai_conversation/ai_message 全量历史）
+      memory:
+        # 是否启用（关闭后网关回退为单轮无上下文）
+        enabled: true
+        # 每请求携带的历史消息条数上限（约等于 N/2 轮对话）
+        window-size: 20
+        # Redis 工作记忆过期分钟数（过期后自动从 DB 重建窗口）
+        ttl-minutes: 30
+      # 图片输入（视觉）：请求可随文字附带本系统上传的图片（/common/upload 返回的 /profile/... 地址），
+      # 网关读盘转 base64 后与文字一起发给多模态模型。只认上传目录内的地址（厂商抓不到我们的内网地址，
+      # 且这样才不会让前端拿任意外链驱动后端发请求）
+      vision:
+        # 是否允许带图请求（关闭后带图直接拒绝，纯文字对话不受影响）
+        enabled: true
+        # 单次请求最多携带的图片张数
+        max-images: 4
+        # 单张图片大小上限（MB）
+        max-image-mb: 8
+        # 单次请求图片总量上限（MB）
+        max-total-mb: 16
+      # RAG 知识库技能：向量存 MySQL（JSON 数组），检索时按技能加载进内存做余弦相似度，
+      # 不引入额外向量基础设施。未配置 embedding-model-id 时回退内置本地模型 bge-small-zh-v1.5（离线可用）；
+      # 远程模型调用失败时 rag 技能自动降级为纯提示词
+      rag:
+        # 是否启用 rag 检索（关闭后 rag 技能按纯提示词生效）
+        enabled: true
+        # 向量化模型ID（ai_model.id，须为 embedding 类型且厂商/密钥就绪；留空则用内置本地向量模型）
+        embedding-model-id:
+        # 每轮检索注入的相关分块数上限
+        top-k: 4
+        # 余弦相似度下限（低于此值视为不相关，不注入）
+        min-score: 0.25
+        # 段落分块目标长度 / 超长段落滑窗切分的相邻块重叠长度（字符）
+        chunk-size: 500
+        chunk-overlap: 80
+        # 单文档提取文本字符数上限 / 上传原件大小上限（MB，支持 txt/md/pdf/docx）
+        max-doc-chars: 100000
+        max-doc-mb: 10
+        # 单技能文档数 / 分块总数上限（分块上限同时是内存检索的规模上限）
+        max-docs-per-skill: 20
+        max-chunks-per-skill: 600
+        # embedding 批量条数 / 调用超时秒数
+        embed-batch-size: 16
+        timeout-seconds: 60
+        # 内存向量缓存最多保留的技能数（LRU 淘汰）
+        cache-max-skills: 16
+      # PDF 产物（write_pdf_file 工具）的中文字体
+      pdf:
+        # 留空：用 PDF 标准 CID 字体 STSong-Light（不内嵌字形，文件小，但阅读端缺中文字体时会显示空白）
+        # 填服务端可读的中文 TTF/TTC 绝对路径（如 /usr/share/fonts/.../NotoSansCJK-Regular.ttc）则内嵌字形，
+        # 任何设备打开都一致，代价是每份 PDF 增大几 MB。镜像里没有字体时先装字体包再配这一项
+        font-path: ""
+
+# 代码生成器
+gen:
+  author: cangshu
+  packageName: com.cangshu.business
+  autoRemovePre: true
+  tablePrefix: cangshu_
+
+# 接口文档：统一使用 Knife4j 增强 UI /doc.html（数据源 /v3/api-docs）
+# 内置 swagger-ui 冗余，关闭以消除 SpringDocAppInitializer 的启动警告；如仍想用 /swagger-ui.html，将 enabled 改回 true
+springdoc:
+  api-docs:
+    enabled: true
+    path: /v3/api-docs
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+
+logging:
+  level:
+    com.cangshu: debug
+    org.springframework.security: warn

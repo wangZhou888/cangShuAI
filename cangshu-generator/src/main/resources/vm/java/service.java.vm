@@ -1,0 +1,27 @@
+package ${packageName}.service;
+
+import com.cangshu.common.core.domain.PageQuery;
+import com.mybatisflex.core.paginate.Page;
+import ${packageName}.domain.${ClassName};
+
+import java.util.List;
+
+/**
+ * ${functionName}业务接口
+ *
+ * @author ${functionAuthor}
+ */
+public interface I${ClassName}Service {
+
+    Page<${ClassName}> select${ClassName}Page(${ClassName} entity, PageQuery pageQuery);
+
+    List<${ClassName}> select${ClassName}List(${ClassName} entity);
+
+    ${ClassName} select${ClassName}ById(${pkColumn.javaType} ${pkColumn.javaField});
+
+    boolean insert${ClassName}(${ClassName} entity);
+
+    boolean update${ClassName}(${ClassName} entity);
+
+    boolean delete${ClassName}ByIds(${pkColumn.javaType}[] ${pkColumn.javaField}s);
+}

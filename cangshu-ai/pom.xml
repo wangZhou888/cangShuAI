@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.cangshu</groupId>
+        <artifactId>cangshuAi</artifactId>
+        <version>1.0.0</version>
+    </parent>
+
+    <artifactId>cangshu-ai</artifactId>
+    <packaging>jar</packaging>
+    <description>AI 业务模块：大模型厂商、模型、用户 API 密钥与调用日志管理</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.cangshu</groupId>
+            <artifactId>cangshu-common</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.mybatis-flex</groupId>
+            <artifactId>mybatis-flex-spring-boot4-starter</artifactId>
+        </dependency>
+        <!-- LangChain4j Spring Boot 4 专用 OpenAI starter（网关引擎，OpenAI 兼容协议） -->
+        <dependency>
+            <groupId>dev.langchain4j</groupId>
+            <artifactId>langchain4j-open-ai-spring-boot4-starter</artifactId>
+        </dependency>
+        <!-- RAG 未配置远程向量模型时的内置本地向量化（bge-small-zh-v1.5，ONNX 进程内，中文优化，离线可用） -->
+        <dependency>
+            <groupId>dev.langchain4j</groupId>
+            <artifactId>langchain4j-embeddings-bge-small-zh-v15</artifactId>
+        </dependency>
+        <!-- 联网搜索工具解析搜索结果页 HTML -->
+        <dependency>
+            <groupId>org.jsoup</groupId>
+            <artifactId>jsoup</artifactId>
+        </dependency>
+        <!-- PDF 文件生成工具（write_pdf_file） -->
+        <dependency>
+            <groupId>com.github.librepdf</groupId>
+            <artifactId>openpdf</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>

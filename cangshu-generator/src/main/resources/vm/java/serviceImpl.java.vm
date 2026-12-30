@@ -1,0 +1,84 @@
+package ${packageName}.service.impl;
+
+import com.cangshu.common.core.domain.PageQuery;
+import com.cangshu.common.utils.AuditUtils;
+import com.cangshu.common.utils.QueryUtils;
+import com.cangshu.common.utils.StringUtils;
+import com.mybatisflex.core.paginate.Page;
+import com.mybatisflex.core.query.QueryWrapper;
+import ${packageName}.domain.${ClassName};
+import ${packageName}.domain.table.${ClassName}TableDef;
+import ${packageName}.mapper.${ClassName}Mapper;
+import ${packageName}.service.I${ClassName}Service;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import java.util.Arrays;
+import java.util.List;
+
+/**
+ * ${functionName}业务实现
+ *
+ * @author ${functionAuthor}
+ */
+@Service
+public class ${ClassName}ServiceImpl implements I${ClassName}Service {
+
+    @Autowired
+    private ${ClassName}Mapper ${className}Mapper;
+
+    @Override
+    public Page<${ClassName}> select${ClassName}Page(${ClassName} entity, PageQuery pageQuery) {
+        QueryWrapper query = buildQuery(entity);
+        QueryUtils.applyOrderBy(query, pageQuery, ${ClassName}TableDef.${tableName.toUpperCase()}.${pkColumn.columnUpper}, false);
+        return ${className}Mapper.paginate(pageQuery.page(), query);
+    }
+
+    @Override
+    public List<${ClassName}> select${ClassName}List(${ClassName} entity) {
+        return ${className}Mapper.selectListByQuery(buildQuery(entity));
+    }
+
+    @Override
+    public ${ClassName} select${ClassName}ById(${pkColumn.javaType} ${pkColumn.javaField}) {
+        return ${className}Mapper.selectOneById(${pkColumn.javaField});
+    }
+
+    @Override
+    public boolean insert${ClassName}(${ClassName} entity) {
+        AuditUtils.fillCreate(entity);
+        return ${className}Mapper.insertSelective(entity) > 0;
+    }
+
+    @Override
+    public boolean update${ClassName}(${ClassName} entity) {
+        AuditUtils.fillUpdate(entity);
+        return ${className}Mapper.update(entity, true) > 0;
+    }
+
+    @Override
+    public boolean delete${ClassName}ByIds(${pkColumn.javaType}[] ${pkColumn.javaField}s) {
+        ${className}Mapper.deleteBatchByIds(Arrays.asList(${pkColumn.javaField}s));
+        return true;
+    }
+
+    private QueryWrapper buildQuery(${ClassName} entity) {
+        ${ClassName}TableDef table = ${ClassName}TableDef.${tableName.toUpperCase()};
+        return QueryWrapper.create()
+#set($connector = "where")
+#foreach ($column in $columns)
+#if($column.isQuery)
+#if($column.queryType == "BETWEEN")
+                .${connector}(table.${column.columnUpper}.ge(entity.getBegin${column.fieldCap}()).when(StringUtils.isNotBlank(entity.getBegin${column.fieldCap}())))
+                .and(table.${column.columnUpper}.le(entity.getEnd${column.fieldCap}()).when(StringUtils.isNotBlank(entity.getEnd${column.fieldCap}())))
+#elseif($column.queryType == "LIKE")
+                .${connector}(table.${column.columnUpper}.like(entity.get${column.fieldCap}()).when(StringUtils.isNotBlank(entity.get${column.fieldCap}())))
+#else
+                .${connector}(table.${column.columnUpper}.eq(entity.get${column.fieldCap}()).when(entity.get${column.fieldCap}() != null))
+#end
+#set($connector = "and")
+#end
+#end
+                ;
+    }
+}

@@ -1,0 +1,83 @@
+package ${packageName}.controller;
+
+import com.cangshu.common.annotation.Log;
+import com.cangshu.common.core.controller.BaseController;
+import com.cangshu.common.core.domain.R;
+import com.cangshu.common.core.domain.TableData;
+import com.cangshu.common.enums.BusinessType;
+import com.cangshu.common.utils.ExcelUtil;
+import ${packageName}.domain.${ClassName};
+import ${packageName}.service.I${ClassName}Service;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+
+/**
+ * ${functionName}Controller
+ *
+ * @author ${functionAuthor}
+ */
+@RestController
+@RequestMapping("/${moduleName}/${businessName}")
+public class ${ClassName}Controller extends BaseController {
+
+    @Autowired
+    private I${ClassName}Service ${className}Service;
+
+    @PreAuthorize("@ss.hasPermi('${permissionPrefix}:list')")
+    @GetMapping("/list")
+    public R<TableData<${ClassName}>> list(${ClassName} entity) {
+#if($tplCategory == "tree")
+        return R.ok(toTable(${className}Service.select${ClassName}List(entity)));
+#else
+        return R.ok(toTable(${className}Service.select${ClassName}Page(entity, pageQuery())));
+#end
+    }
+
+    @PreAuthorize("@ss.hasPermi('${permissionPrefix}:export')")
+    @Log(title = "${functionName}", businessType = BusinessType.EXPORT)
+    @PostMapping("/export")
+    public void export(HttpServletResponse response, ${ClassName} entity) {
+        List<${ClassName}> list = ${className}Service.select${ClassName}List(entity);
+        ExcelUtil<${ClassName}> util = new ExcelUtil<>(${ClassName}.class);
+        util.exportExcel(response, list, "${functionName}");
+    }
+
+    @PreAuthorize("@ss.hasPermi('${permissionPrefix}:query')")
+    @GetMapping("/{${pkColumn.javaField}}")
+    public R<${ClassName}> getInfo(@PathVariable ${pkColumn.javaType} ${pkColumn.javaField}) {
+        return R.ok(${className}Service.select${ClassName}ById(${pkColumn.javaField}));
+    }
+
+    @PreAuthorize("@ss.hasPermi('${permissionPrefix}:add')")
+    @Log(title = "${functionName}", businessType = BusinessType.INSERT)
+    @PostMapping
+    public R<Void> add(@Valid @RequestBody ${ClassName} entity) {
+        return R.by(${className}Service.insert${ClassName}(entity));
+    }
+
+    @PreAuthorize("@ss.hasPermi('${permissionPrefix}:edit')")
+    @Log(title = "${functionName}", businessType = BusinessType.UPDATE)
+    @PutMapping
+    public R<Void> edit(@Valid @RequestBody ${ClassName} entity) {
+        return R.by(${className}Service.update${ClassName}(entity));
+    }
+
+    @PreAuthorize("@ss.hasPermi('${permissionPrefix}:remove')")
+    @Log(title = "${functionName}", businessType = BusinessType.DELETE)
+    @DeleteMapping("/{${pkColumn.javaField}s}")
+    public R<Void> remove(@PathVariable ${pkColumn.javaType}[] ${pkColumn.javaField}s) {
+        return R.by(${className}Service.delete${ClassName}ByIds(${pkColumn.javaField}s));
+    }
+}

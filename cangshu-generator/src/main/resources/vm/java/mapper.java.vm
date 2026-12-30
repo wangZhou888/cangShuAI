@@ -1,0 +1,12 @@
+package ${packageName}.mapper;
+
+import com.mybatisflex.core.BaseMapper;
+import ${packageName}.domain.${ClassName};
+
+/**
+ * ${functionName} Mapper
+ *
+ * @author ${functionAuthor}
+ */
+public interface ${ClassName}Mapper extends BaseMapper<${ClassName}> {
+}

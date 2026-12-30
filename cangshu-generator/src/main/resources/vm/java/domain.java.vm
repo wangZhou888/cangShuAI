@@ -1,0 +1,71 @@
+package ${packageName}.domain;
+
+import com.cangshu.common.annotation.Excel;
+import com.cangshu.common.core.domain.BaseEntity;
+#if($tplCategory == "tree" || $hasBetweenQuery)
+import com.mybatisflex.annotation.Column;
+#end
+import com.mybatisflex.annotation.Id;
+import com.mybatisflex.annotation.KeyType;
+import com.mybatisflex.annotation.Table;
+#foreach ($import in $importList)
+import ${import};
+#end
+import lombok.Getter;
+import lombok.Setter;
+
+import java.io.Serial;
+#if($tplCategory == "tree")
+import java.util.List;
+#end
+
+/**
+ * ${functionName}对象 ${tableName}
+ *
+ * @author ${functionAuthor}
+ */
+@Getter
+@Setter
+@Table(value = "${tableName}", mapperGenerateEnable = false)
+public class ${ClassName} extends BaseEntity {
+
+    @Serial
+    private static final long serialVersionUID = 1L;
+
+#foreach ($column in $columns)
+    /** ${column.comment} */
+#if($column.isPk)
+    @Id(keyType = KeyType.Auto)
+    @Excel(name = "${column.comment}", type = Excel.Type.EXPORT)
+#else
+#if($column.isRequired)
+#if($column.javaType == "String")
+    @NotBlank(message = "${column.comment}不能为空")
+#else
+    @NotNull(message = "${column.comment}不能为空")
+#end
+#end
+    @Excel(name = "${column.comment}"#if($column.dictType), dictType = "${column.dictType}"#end)
+#end
+    private ${column.javaType} ${column.javaField};
+
+#end
+#foreach ($column in $columns)
+#if($column.isQuery && $column.queryType == "BETWEEN")
+    /** ${column.comment}起始值（查询参数，非表字段） */
+    @Column(ignore = true)
+    private String begin${column.fieldCap};
+
+    /** ${column.comment}结束值（查询参数，非表字段） */
+    @Column(ignore = true)
+    private String end${column.fieldCap};
+
+#end
+#end
+#if($tplCategory == "tree")
+    /** 子节点（树表用，非表字段） */
+    @Column(ignore = true)
+    private List<${ClassName}> children;
+
+#end
+}
