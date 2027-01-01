@@ -14,9 +14,9 @@ spring:
       enabled: true
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://192.168.1.8:3306/cangshu_ai?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=GMT%2B8
-    username: root
-    password: mysql_bX3iAQ
+    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://127.0.0.1:3306/cangshu_ai?useUnicode=true&characterEncoding=UTF-8&zeroDateTimeBehavior=convertToNull&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai}
+    username: ${SPRING_DATASOURCE_USERNAME:root}
+    password: ${SPRING_DATASOURCE_PASSWORD:root}
     hikari:
       minimum-idle: 5
       maximum-pool-size: 20
@@ -25,10 +25,10 @@ spring:
       max-lifetime: 1800000
   data:
     redis:
-      host: 192.168.1.8
-      port: 6379
+      host: ${SPRING_DATA_REDIS_HOST:127.0.0.1}
+      port:  ${SPRING_DATA_REDIS_PORT:6379}
       database: 0
-      password: redis_i8QNiZ
+      password: ${SPRING_DATA_REDIS_PASSWORD:redis_i8QNiZ}
       timeout: 10s
       lettuce:
         pool:
@@ -41,7 +41,7 @@ spring:
       max-file-size: 50MB
       max-request-size: 50MB
   jackson:
-    time-zone: GMT+8
+    time-zone: Asia/Shanghai
 
 # MyBatis-Flex：逻辑删除约定（0 存在 / 2 删除）
 mybatis-flex:
@@ -52,9 +52,12 @@ mybatis-flex:
 # 令牌配置
 token:
   header: Authorization
-  secret: cangshu-ai-jwt-secret-change-me-in-production-0123456789
+  # 签名密钥只从环境变量注入、不给可用默认值；缺失/过短/仍为仓库占位值时启动即失败（见 SecretBootstrapValidator）
+  secret: ${TOKEN_SECRET:}
+  # 空闲过期分钟数：每次请求滑动续期拨回该值
   expire-time: 30
-  refresh-threshold: 20
+  # 会话绝对上限分钟数：自登录时刻起无论怎么续期都不超过该时长，超限销毁会话强制重新登录
+  max-session-minutes: 720
 
 # AI 密钥加解密配置
 ai:
@@ -147,6 +150,30 @@ cangshu:
         # 填服务端可读的中文 TTF/TTC 绝对路径（如 /usr/share/fonts/.../NotoSansCJK-Regular.ttc）则内嵌字形，
         # 任何设备打开都一致，代价是每份 PDF 增大几 MB。镜像里没有字体时先装字体包再配这一项
         font-path: ""
+    # 只读 SQL 查询工具（query_database / db_schema）：每次查询独占一条独立连接，
+    # 会话级 READ ONLY + 语句超时 + 行数上限三重兜底，绝不复用主连接池
+    sql-query:
+      # 关闭后两个工具都不注册（模型侧看不到），其余工具不受影响
+      enabled: true
+      # 连接串默认跟随主数据源（含 IDE 运行配置与 docker-compose 注入的同名变量）。
+      # 生产建议再建只有 SELECT 权限的账号并覆盖这三项，把「不能写」落到 MySQL 权限层：
+      #   CREATE USER 'cangshu_ro'@'%' IDENTIFIED BY '...';
+      #   GRANT SELECT ON cangshu_ai.* TO 'cangshu_ro'@'%';
+      url: ${AI_SQL_QUERY_URL:${spring.datasource.url}}
+      username: ${AI_SQL_QUERY_USERNAME:${spring.datasource.username}}
+      password: ${AI_SQL_QUERY_PASSWORD:${spring.datasource.password}}
+      # 单次返回行数上限：SQL 没写 LIMIT 时自动补上；写了但超限的整条包一层派生表截断
+      max-rows: 200
+      # 单条语句超时秒数（驱动 queryTimeout 与服务端 MAX_EXECUTION_TIME 双向兜底）
+      timeout-seconds: 10
+      # 回填给模型的结果 JSON 字符上限（结果会进会话上下文，每轮重发，从紧）
+      max-chars: 6000
+      # 同时执行的只读查询数与排队等待秒数
+      max-concurrent-queries: 2
+      acquire-timeout-seconds: 15
+      # 敏感列屏蔽（词边界匹配，SQL 里出现即拒绝）与屏蔽库（不许出现在限定名里）
+      blocked-columns: password,passwd,pwd,salt,api_key,apikey,secret,pepper,private_key,secret_key,access_key,token
+      blocked-schemas: mysql,information_schema,performance_schema,sys
 
 # 代码生成器
 gen:

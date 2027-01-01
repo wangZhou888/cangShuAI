@@ -22,6 +22,7 @@ import java.util.concurrent.TimeUnit;
 /**
  * 令牌服务：JWT 仅承载会话标识，LoginUser 缓存于 Redis，会话有效期由 Redis TTL 决定。
  * 每次请求滑动续期，令牌本身不含 exp，因此续期无需重新签发 JWT。
+ * 续期受 max-session-minutes 绝对上限约束（自 loginTime 起算），超限即销毁会话强制重新登录。
  */
 @Component
 public class TokenService {
@@ -29,12 +30,17 @@ public class TokenService {
     @Value("${token.header:Authorization}")
     private String header;
 
-    @Value("${token.secret:cangshu-ai-default-secret-please-change}")
+    /** 签名密钥：不给代码内兜底默认值，缺失时由 SecretBootstrapValidator 终止启动 */
+    @Value("${token.secret:}")
     private String secret;
 
-    /** 令牌有效期（分钟），默认 2 小时 */
-    @Value("${token.expire-time:120}")
+    /** 空闲过期时长（分钟）：每次请求滑动续期拨回该值 */
+    @Value("${token.expire-time:30}")
     private long expireMinutes;
+
+    /** 会话绝对上限（分钟）：无论怎么续期，自登录时刻起的最长存活时长 */
+    @Value("${token.max-session-minutes:720}")
+    private long maxSessionMinutes;
 
     @Autowired
     private RedisCache redisCache;
@@ -71,7 +77,7 @@ public class TokenService {
                 loginUser, expireMillis, TimeUnit.MILLISECONDS);
     }
 
-    /** 从请求中解析登录用户（含签名校验，并每次请求滑动续期） */
+    /** 从请求中解析登录用户：签名校验 → 会话绝对上限判定 → 滑动续期 */
     public LoginUser getLoginUser(HttpServletRequest request) {
         String token = getToken(request);
         JsonNode claims = JwtUtils.parse(token, secret);
@@ -82,13 +88,28 @@ public class TokenService {
         if (keyNode == null) {
             return null;
         }
-        Object cached = redisCache.getCacheObject(CacheConstants.LOGIN_TOKEN_KEY + keyNode.asString());
+        String sessionKey = CacheConstants.LOGIN_TOKEN_KEY + keyNode.asString();
+        Object cached = redisCache.getCacheObject(sessionKey);
         // 兼容旧格式脏数据（反序列化得为 String），视为会话失效重新登录
         if (!(cached instanceof LoginUser loginUser)) {
             return null;
         }
+        // 滑动续期只保证"在用就不会 idle 过期"，绝对上限才保证"被盗令牌有最长寿命"，两者正交
+        if (isMaxSessionExceeded(loginUser)) {
+            redisCache.deleteObject(sessionKey);
+            return null;
+        }
         refreshToken(loginUser);
         return loginUser;
+    }
+
+    /** 是否触及会话绝对上限（无 loginTime 视为超限，宁可要求重新登录） */
+    private boolean isMaxSessionExceeded(LoginUser loginUser) {
+        Long loginTime = loginUser.getLoginTime();
+        if (loginTime == null) {
+            return true;
+        }
+        return System.currentTimeMillis() - loginTime > maxSessionMinutes * 60_000L;
     }
 
     /** 删除令牌（退出登录） */
